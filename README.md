@@ -169,7 +169,7 @@ The knowledge base currently covers 10 diseases:
 
 **1. Clone the repository**
 ```bash
-git clone https://github.com/your-username/2-medical-mcp-agent.git
+git clone https://github.com/Youngyz1/Medical_MCP_agent.git
 cd 2-medical-mcp-agent
 ```
 
@@ -250,7 +250,7 @@ gcloud run deploy medical-agent \
 
 After deployment, Cloud Run will give you a URL like:
 ```
-https://medical-agent-xxxxxxxxxx.us-central1.run.app
+https://medical-agent-647705780166.us-central1.run.app/
 ```
 
 | Endpoint | Description |
