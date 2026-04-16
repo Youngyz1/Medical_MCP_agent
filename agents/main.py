@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from pydantic import BaseModel
 from fastapi.staticfiles import StaticFiles
@@ -12,40 +13,44 @@ import uuid
 from dotenv import load_dotenv
 load_dotenv()
 
-
-from agents.agent import build_agent
-
-app = FastAPI()
-
-app.mount("/static", StaticFiles(directory="static"), name="static")
-
 os.environ["GOOGLE_API_KEY"] = os.getenv("GOOGLE_API_KEY", "")
-agent = build_agent()
 
+runner = None
+session_service = None
 
-# ✅ Set up session service and runner
-session_service = InMemorySessionService()
-runner = Runner(
-    agent=agent,
-    app_name="MedicalAgent",
-    session_service=session_service
-)
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global runner, session_service
+    from agents.agent import build_agent
+    agent = build_agent()
+    session_service = InMemorySessionService()
+    runner = Runner(
+        agent=agent,
+        app_name="MedicalAgent",
+        session_service=session_service
+    )
+    yield
+
+app = FastAPI(lifespan=lifespan)
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 class QueryRequest(BaseModel):
     query: str
-
-
-# @app.get("/")
-# def root():
-#     return {"message": "ADK Medical Agent Running"}
 
 @app.get("/")
 def chat_ui():
     return FileResponse("static/index.html")
 
+@app.get("/chat")
+def chat_ui2():
+    return FileResponse("static/index.html")
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
 @app.post("/ask")
 async def ask(req: QueryRequest):
-    # ✅ Create a unique session per request
     session_id = str(uuid.uuid4())
     user_id = "user"
 
@@ -55,9 +60,7 @@ async def ask(req: QueryRequest):
         session_id=session_id
     )
 
-    # ✅ Wrap the query in the proper Content/Part format
     message = Content(parts=[Part(text=req.query)], role="user")
-
     response_text = ""
 
     async for event in runner.run_async(
@@ -71,35 +74,3 @@ async def ask(req: QueryRequest):
                 break
 
     return {"response": response_text}
-
-# from fastapi import FastAPI
-# from pydantic import BaseModel
-
-# from agents.agent import build_agent
-
-# app = FastAPI()
-
-# agent = build_agent()
-
-
-# class QueryRequest(BaseModel):
-#     query: str
-
-
-# @app.get("/")
-# def root():
-#     return {"message": "ADK Medical Agent Running"}
-
-
-# @app.post("/ask")
-# async def ask(req: QueryRequest):
-#     response_text = ""
-
-#     async for event in agent.run_live(req.query):
-#         if hasattr(event, "content") and event.content:
-#             response_text += event.content
-
-#     return {
-#         "response": response_text
-#     }
-
